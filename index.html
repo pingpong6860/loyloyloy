@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ลอยกระทงออนไลน์ • คืนเพ็ญเดือนสิบสอง 🌕</title>
+  <link href="https://fonts.googleapis.com/css2?family=Charm:wght@700&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --gold: #ffd166;
+      --gold-dark: #d97706;
+      --glass-bg: rgba(11, 19, 43, 0.72);
+      --glass-border: rgba(255, 209, 102, 0.35);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Prompt', sans-serif; user-select: none; }
+    body {
+      overflow: hidden;
+      height: 100vh;
+      background: radial-gradient(circle at 75% 18%, #1e2952 0%, #0b132b 45%, #040814 100%);
+      color: #f8fafc;
+      position: relative;
+    }
+
+    /* Canvas สำหรับพลุ หิ่งห้อย โคมลอย และระลอกน้ำ */
+    #fxCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    /* พระจันทร์ทรงกลด */
+    .moon-container {
+      position: absolute;
+      top: 6%;
+      right: 12%;
+      z-index: 1;
+      pointer-events: none;
+    }
+    .moon {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fffbeb, #fde68a 60%, #f59e0b 100%);
+      box-shadow:
+        0 0 50px 15px rgba(253, 230, 138, 0.45),
+        0 0 120px 45px rgba(245, 158, 11, 0.2);
+      position: relative;
+    }
+    .moon::after {
+      content: "";
+      position: absolute;
+      inset: -25px;
+      border-radius: 50%;
+      border: 1px solid rgba(253, 230, 138, 0.15);
+      box-shadow: 0 0 40px rgba(253, 230, 138, 0.1);
+    }
+
+    /* ทิวทัศน์วัดริมน้ำ (Silhouette) */
+    .skyline {
+      position: absolute;
+      bottom: 48%;
+      left: 0;
+      width: 100%;
+      height: 130px;
+      z-index: 2;
+      pointer-events: none;
+      opacity: 0.85;
+    }
+
+    /* พื้นที่แม่น้ำ */
+    .river {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 48%;
+      background: linear-gradient(180deg, #09152e 0%, #050c1d 45%, #02050d 100%);
+      border-top: 1px solid rgba(255, 209, 102, 0.25);
+      z-index: 3;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    /* เงาสะท้อนพระจันทร์บนผิวน้ำ */
+    .moon-reflection {
+      position: absolute;
+      top: 0;
+      right: 12%;
+      width: 110px;
+      height: 100%;
+      background: linear-gradient(180deg, rgba(253, 230, 138, 0.22) 0%, rgba(253, 230, 138, 0.04) 60%, transparent 100%);
+      filter: blur(8px);
+      transform: scaleX(1.3);
+      animation: waterShimmer 4s ease-in-out infinite alternate;
+      pointer-events: none;
+    }
+    @keyframes waterShimmer {
+      0% { transform: scaleX(1.1) skewX(-3deg); opacity: 0.7; }
+      100% { transform: scaleX(1.4) skewX(3deg); opacity: 1; }
+    }
+
+    /* Header & ปุ่มควบคุมมุมจอ */
+    .top-bar {
+      position: fixed;
+      top: 18px;
+      left: 22px;
+      right: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 20;
+      pointer-events: none;
+    }
+    .brand {
+      pointer-events: auto;
+    }
+    .brand h1 {
+      font-family: 'Charm', cursive;
+      font-size: 2.1rem;
+      color: var(--gold);
+      text-shadow: 0 2px 15px rgba(255, 209, 102, 0.5);
+      line-height: 1.1;
+    }
+    .brand p {
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      font-weight: 300;
+    }
+    .top-actions {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    .icon-btn {
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      color: var(--gold);
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: 0.25s;
+    }
+    .icon-btn:hover {
+      background: rgba(255, 209, 102, 0.2);
+      transform: translateY(-2px);
+    }
+
+    /* กล่องฟอร์มลอยกระทง (Glassmorphism) */
+    .modal-panel {
+      position: fixed;
+      top: 85px;
+      left: 22px;
+      width: 340px;
+      max-width: calc(100vw - 44px);
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 20px;
+      z-index: 20;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s;
+    }
+    .modal-panel.minimized {
+      transform: translateX(-120%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .panel-header span {
+      font-weight: 600;
+      color: var(--gold);
+      font-size: 1rem;
+    }
+    .close-panel {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 1.1rem;
+    }
+
+    /* ตัวเลือกแบบกระทง */
+    .krathong-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .k-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1.5px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 8px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .k-card:hover { background: rgba(255, 255, 255, 0.1); }
+    .k-card.active {
+      border-color: var(--gold);
+      background: rgba(255, 209, 102, 0.16);
+      box-shadow: 0 0 15px rgba(255, 209, 102, 0.25);
+    }
+    .k-card svg { width: 64px; height: 42px; display: block; margin: 0 auto 4px; }
+    .k-card small { font-size: 0.78rem; color: #e2e8f0; display: block; }
+
+    /* ช่องกรอกข้อความ */
+    .input-group { margin-bottom: 10px; }
+    .input-group input, .input-group textarea {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: #fff;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+      user-select: text;
+    }
+    .input-group input:focus, .input-group textarea:focus {
+      border-color: var(--gold);
+    }
+    .input-group textarea { resize: none; height: 68px; }
+
+    .btn-launch {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
+      color: #0f172a;
+      font-weight: 600;
+      font-size: 0.98rem;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(245, 158, 11, 0.4);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .btn-launch:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 25px rgba(245, 158, 11, 0.65);
+    }
+    .btn-launch:active { transform: scale(0.98); }
+
+    /* กระทงที่ลอยอยู่ในแม่น้ำ */
+    .krathong-actor {
+      position: absolute;
+      left: -260px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      animation: driftAcross linear forwards, waterBob 3.2s ease-in-out infinite;
+      transition: filter 0.2s;
+    }
+    .krathong-actor:hover {
+      filter: brightness(1.18);
+      z-index: 999 !important;
+    }
+    .wish-tag {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 209, 102, 0.45);
+      color: #f8fafc;
+      padding: 6px 12px;
+      border-radius: 14px;
+      font-size: 0.8rem;
+      max-width: 210px;
+      text-align: center;
+      margin-bottom: 6px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+      position: relative;
+    }
+    .wish-tag::after {
+      content: "";
+      position: absolute;
+      bottom: -5px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 5px 5px 0;
+      border-style: solid;
+      border-color: rgba(255, 209, 102, 0.45) transparent transparent;
+    }
+    .wish-tag strong {
+      display: block;
+      color: var(--gold);
+      font-size: 0.78rem;
+      margin-bottom: 2px;
+    }
+    .wish-tag p {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      font-weight: 300;
+    }
+
+    .krathong-visual {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    /* แสงเทียนและรัศมีแสง */
+    .candle-glow {
+      position: absolute;
+      top: -22px;
+      width: 46px;
+      height: 46px;
+      background: radial-gradient(circle, rgba(255, 220, 100, 0.65) 0%, rgba(255, 140, 0, 0) 70%);
+      border-radius: 50%;
+      animation: glowPulse 1.5s infinite alternate;
+      pointer-events: none;
+    }
+    .flame {
+      position: absolute;
+      top: -11px;
+      width: 8px;
+      height: 14px;
+      background: radial-gradient(circle at 50% 75%, #fff 15%, #ffbe0b 60%, #fb5607 100%);
+      border-radius: 50% 50% 35% 35%;
+      animation: flameDance 0.35s infinite alternate;
+    }
+    /* เงาสะท้อนของกระทงใต้ผิวน้ำ */
+    .water-reflection {
+      transform: scaleY(-0.55);
+      opacity: 0.25;
+      filter: blur(2.5px);
+      margin-top: -6px;
+      pointer-events: none;
+    }
+
+    @keyframes driftAcross {
+      from { transform: translateX(0); }
+      to { transform: translateX(calc(100vw + 520px)); }
+    }
+    @keyframes waterBob {
+      0%, 100% { margin-top: 0px; }
+      50% { margin-top: 7px; }
+    }
+    @keyframes flameDance {
+      from { transform: scale(0.92) rotate(-2deg); }
+      to { transform: scale(1.08) rotate(2deg); }
+    }
+    @keyframes glowPulse {
+      from { opacity: 0.75; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1.1); }
+    }
+
+    /* Popup แสดงคำอธิษฐานเต็มๆ เมื่อคลิกที่กระทง */
+    .wish-popup {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.7);
+      backdrop-filter: blur(6px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 50;
+      padding: 20px;
+    }
+    .wish-popup.show { display: flex; }
+    .popup-card {
+      background: linear-gradient(145deg, #0f172a, #1e293b);
+      border: 1px solid var(--gold);
+      border-radius: 20px;
+      padding: 28px;
+      max-width: 400px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+    }
+    .popup-card h3 { color: var(--gold); margin-bottom: 10px; font-size: 1.2rem; }
+    .popup-card p { color: #f1f5f9; font-size: 1rem; line-height: 1.6; margin-bottom: 20px; }
+    .popup-card button {
+      background: var(--gold);
+      color: #0f172a;
+      border: none;
+      padding: 8px 24px;
+      border-radius: 999px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .counter-badge {
+      position: fixed;
+      bottom: 16px;
+      right: 20px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--glass-border);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      color: #e2e8f0;
+      z-index: 20;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="fxCanvas"></canvas>
+
+  <!-- พระจันทร์ทรงกลด -->
+  <div class="moon-container">
+    <div class="moon"></div>
+  </div>
+
+  <!-- เงาวัดไทยริมฝั่งแม่น้ำ -->
+  <svg class="skyline" viewBox="0 0 1440 160" preserveAspectRatio="none">
+    <path fill="#040814" d="M0,160 L0,125 Q40,115 80,128 L120,128 L125,95 L130,128 L160,128 Q210,105 260,130 L340,130 L348,80 L352,55 L356,80 L364,130 L420,130 Q480,110 540,132 L680,132 L690,90 L695,40 L700,15 L705,40 L710,90 L720,132 L735,105 L742,132 L820,132 Q890,112 960,130 L1080,130 L1090,95 L1095,75 L1100,95 L1110,130 L1220,130 Q1320,108 1440,128 L1440,160 Z"/>
+  </svg>
+
+  <!-- แถบด้านบน -->
+  <div class="top-bar">
+    <div class="brand">
+      <h1>ลอยกระทงออนไลน์</h1>
+      <p>อธิษฐานขอพรใต้แสงจันทร์วันเพ็ญ • คลิกที่น้ำเพื่อสร้างระลอกคลื่น</p>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="toggleFormBtn" onclick="toggleForm()">🪷 สร้างกระทง</button>
+      <button class="icon-btn" id="soundBtn" onclick="toggleAudio()">🔇 เปิดเสียงบรรยากาศ</button>
+    </div>
+  </div>
+
+  <!-- กล่องฟอร์มสร้างกระทง -->
+  <div class="modal-panel" id="formPanel">
+    <div class="panel-header">
+      <span>✨ เลือกกระทงและคำอธิษฐาน</span>
+      <button class="close-panel" onclick="toggleForm()" title="ซ่อนหน้าต่าง">✕</button>
+    </div>
+
+    <div class="krathong-grid" id="krathongGrid"></div>
+
+    <div class="input-group">
+      <input type="text" id="nameInput" placeholder="ชื่อของคุณ (เช่น ณัฐพล)" maxlength="30" />
+    </div>
+    <div class="input-group">
+      <textarea id="wishInput" placeholder="พิมพ์คำอธิษฐานของคุณที่นี่..." maxlength="140"></textarea>
+    </div>
+
+    <button class="btn-launch" onclick="launchUserKrathong()">🌕 ปล่อยกระทงลงสู่สายน้ำ</button>
+  </div>
+
+  <!-- แม่น้ำ -->
+  <div class="river" id="river">
+    <div class="moon-reflection"></div>
+  </div>
+
+  <!-- จำนวนกระทงที่ลอย -->
+  <div class="counter-badge">🪷 ลอยกระทงไปแล้ว <strong id="countNum" style="color:var(--gold)">0</strong> ใบ</div>
+
+  <!-- Popup อ่านคำอธิษฐาน -->
+  <div class="wish-popup" id="wishPopup" onclick="closePopup()">
+    <div class="popup-card" onclick="event.stopPropagation()">
+      <div id="popupKrathongIcon" style="margin-bottom:10px;"></div>
+      <h3 id="popupName"></h3>
+      <p id="popupWish"></p>
+      <button onclick="closePopup()">ปิดหน้าต่าง</button>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================
+       1. กราฟิก SVG กระทง 4 สไตล์สุดประณีต
+    ========================================= */
+    const KRATHONG_STYLES = {
+      lotus: {
+        label: 'กระทงบัวหลวง',
+        svg: `<svg viewBox="0 0 120 75" width="105" height="65">
+          <ellipse cx="60" cy="58" rx="48" ry="13" fill="#14532d"/>
+          <ellipse cx="60" cy="54" rx="44" ry="11" fill="#166534"/>
+          <path d="M18 52 Q32 22 46 52 Z" fill="#db2777"/>
+          <path d="M74 52 Q88 22 102 52 Z" fill="#db2777"/>
+          <path d="M30 52 Q45 16 60 52 Z" fill="#f472b6"/>
+          <path d="M60 52 Q75 16 90 52 Z" fill="#f472b6"/>
+          <path d="M44 52 Q60 12 76 52 Z" fill="#fbcfe8"/>
+          <rect x="58" y="18" width="4" height="22" rx="2" fill="#fef08a"/>
+          <line x1="53" y1="14" x2="56" y2="38" stroke="#a16207" stroke-width="1.5"/>
+          <line x1="67" y1="14" x2="64" y2="38" stroke="#a16207" stroke-width="1.5"/>
+        </svg>`
+      },
+      banana: {
+        label: 'กระทงใบตอง',
+        svg: `<svg viewBox="0 0 120 75" width="105" height="65">
+          <ellipse cx="60" cy="58" rx="50" ry="13" fill="#064e3b"/>
+          <polygon points="15,54 26,28 37,54" fill="#15803d"/>
+          <polygon points="32,54 44,24 56,54" fill="#16a34a"/>
+          <polygon points="64,54 76,24 88,54" fill="#16a34a"/>
+          <polygon points="83,54 94,28 105,54" fill="#15803d"/>
+          <polygon points="46,54 60,20 74,54" fill="#22c55e"/>
+          <circle cx="60" cy="48" r="8" fill="#facc15"/>
+          <circle cx="44" cy="50" r="5" fill="#fb923c"/>
+          <circle cx="76" cy="50" r="5" fill="#fb923c"/>
+          <rect x="58" y="18" width="4" height="22" rx="2" fill="#fef9c3"/>
+        </svg>`
+      },
+      bread: {
+        label: 'กระทงขนมปัง',
+        svg: `<svg viewBox="0 0 120 75" width="105" height="65">
+          <ellipse cx="60" cy="58" rx="46" ry="13" fill="#92400e"/>
+          <circle cx="32" cy="48" r="13" fill="#d97706"/>
+          <circle cx="88" cy="48" r="13" fill="#d97706"/>
+          <circle cx="46" cy="43" r="14" fill="#f59e0b"/>
+          <circle cx="74" cy="43" r="14" fill="#f59e0b"/>
+          <circle cx="60" cy="40" r="15" fill="#fbbf24"/>
+          <circle cx="60" cy="45" r="5" fill="#ef4444"/>
+          <rect x="58" y="18" width="4" height="20" rx="2" fill="#fef08a"/>
+        </svg>`
+      },
+      coconut: {
+        label: 'กระทงกะลา',
+        svg: `<svg viewBox="0 0 120 75" width="105" height="65">
+          <path d="M18 46 Q60 76 102 46 Z" fill="#451a03"/>
+          <ellipse cx="60" cy="46" rx="42" ry="10" fill="#78350f"/>
+          <circle cx="42" cy="44" r="7" fill="#f43f5e"/>
+          <circle cx="78" cy="44" r="7" fill="#f43f5e"/>
+          <circle cx="60" cy="43" r="9" fill="#fde047"/>
+          <rect x="58" y="18" width="4" height="22" rx="2" fill="#fffbeb"/>
+        </svg>`
+      }
+    };
+
+    let selectedStyle = 'lotus';
+    let totalCount = 0;
+
+    // สร้างการ์ดให้เลือกแบบกระทง
+    const grid = document.getElementById('krathongGrid');
+    Object.entries(KRATHONG_STYLES).forEach(([key, item]) => {
+      const card = document.createElement('div');
+      card.className = 'k-card' + (key === selectedStyle ? ' active' : '');
+      card.innerHTML = `${item.svg}<small>${item.label}</small>`;
+      card.onclick = () => {
+        document.querySelectorAll('.k-card').forEach(c => c.classList.remove('active'));
+        card.classList.add('active');
+        selectedStyle = key;
+      };
+      grid.appendChild(card);
+    });
+
+    function toggleForm() {
+      document.getElementById('formPanel').classList.toggle('minimized');
+    }
+
+    /* =========================================
+       2. ระบบปล่อยกระทงและการคำนวณมิติความลึก
+    ========================================= */
+    function escapeHTML(str) {
+      return str.replace(/[&<>'"]/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' }[m]));
+    }
+
+    function spawnKrathong(name, wish, styleKey, initialProgress = 0) {
+      const river = document.getElementById('river');
+      const actor = document.createElement('div');
+      actor.className = 'krathong-actor';
+
+      // ความลึกในแม่น้ำ (12% = ไกลฝั่ง, 78% = ใกล้ตา)
+      const depth = Math.floor(Math.random() * 66) + 12;
+      const scale = 0.65 + (depth / 100) * 0.55; // ยิ่งใกล้ยิ่งใหญ่
+      const duration = 38 - (depth / 100) * 14; // ยิ่งใกล้ยิ่งลอยเร็วกว่า (Parallax)
+
+      actor.style.top = depth + '%';
+      actor.style.zIndex = depth;
+      actor.style.animationDuration = `${duration}s, 3.2s`;
+      if (initialProgress > 0) {
+        actor.style.animationDelay = `-${duration * initialProgress}s, 0s`;
+      }
+
+      const svgMarkup = (KRATHONG_STYLES[styleKey] || KRATHONG_STYLES.lotus).svg;
+
+      actor.innerHTML = `
+        <div style="transform: scale(${scale}); display:flex; flex-direction:column; align-items:center;">
+          <div class="wish-tag">
+            <strong>${escapeHTML(name)}</strong>
+            <p>${escapeHTML(wish)}</p>
+          </div>
+          <div class="krathong-visual">
+            <div class="candle-glow"></div>
+            <div class="flame"></div>
+            ${svgMarkup}
+            <div class="water-reflection">${svgMarkup}</div>
+          </div>
+        </div>
+      `;
+
+      // คลิกที่กระทงเพื่ออ่านคำอธิษฐานเต็มๆ
+      actor.onclick = (e) => {
+        e.stopPropagation();
+        document.getElementById('popupKrathongIcon').innerHTML = svgMarkup;
+        document.getElementById('popupName').textContent = `คำอธิษฐานของคุณ ${name}`;
+        document.getElementById('popupWish').textContent = `"${wish}"`;
+        document.getElementById('wishPopup').classList.add('show');
+      };
+
+      river.appendChild(actor);
+      totalCount++;
+      document.getElementById('countNum').textContent = totalCount;
+
+      setTimeout(() => { actor.remove(); }, duration * 1000);
+    }
+
+    function launchUserKrathong() {
+      const nameEl = document.getElementById('nameInput');
+      const wishEl = document.getElementById('wishInput');
+      const name = nameEl.value.trim() || 'ผู้ร่วมลอยกระทง';
+      const wish = wishEl.value.trim() || 'ขอให้สิ่งไม่ดีลอยไปกับสายน้ำ พบเจอแต่ความสุขความเจริญตลอดปี';
+
+      spawnKrathong(name, wish, selectedStyle, 0.04);
+      saveToLocal(name, wish, selectedStyle);
+      wishEl.value = '';
+
+      // จุดพลุเฉลิมฉลองบนท้องฟ้า
+      launchFirework(window.innerWidth * 0.5, window.innerHeight * 0.22);
+      setTimeout(() => launchFirework(window.innerWidth * 0.3, window.innerHeight * 0.18), 350);
+
+      // บนมือถือให้ย่อกล่องฟอร์มอัตโนมัติเพื่อชมกระทง
+      if (window.innerWidth < 640) toggleForm();
+    }
+
+    function closePopup() {
+      document.getElementById('wishPopup').classList.remove('show');
+    }
+
+    function saveToLocal(name, wish, style) {
+      const list = JSON.parse(localStorage.getItem('krathong_wishes') || '[]');
+      list.unshift({ name, wish, style });
+      localStorage.setItem('krathong_wishes', JSON.stringify(list.slice(0, 15)));
+    }
+
+    /* =========================================
+       3. Canvas FX: ดาว, หิ่งห้อย, โคมลอย, พลุ, ระลอกน้ำ
+    ========================================= */
+    const canvas = document.getElementById('fxCanvas');
+    const ctx = canvas.getContext('2d');
+    let W, H;
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const stars = Array.from({ length: 70 }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * (H * 0.48),
+      r: Math.random() * 1.6 + 0.4,
+      a: Math.random(),
+      s: Math.random() * 0.02 + 0.005
+    }));
+
+    const lanterns = Array.from({ length: 7 }, () => ({
+      x: Math.random() * W,
+      y: H * 0.45 + Math.random() * 80,
+      vy: Math.random() * 0.35 + 0.2,
+      vx: (Math.random() - 0.5) * 0.3,
+      size: Math.random() * 6 + 6
+    }));
+
+    const ripples = [];
+    const particles = [];
+
+    // คลิกที่แม่น้ำเพื่อสร้างระลอกคลื่น
+    document.getElementById('river').addEventListener('click', (e) => {
+      ripples.push({ x: e.clientX, y: e.clientY, r: 4, alpha: 0.75 });
+    });
+
+    function launchFirework(x, y) {
+      const colors = ['#ffd166', '#f472b6', '#38bdf8', '#a7f3d0', '#fb923c'];
+      const color = colors[Math.floor(Math.random() * colors.length)];
+      for (let i = 0; i < 42; i++) {
+        const angle = (Math.PI * 2 * i) / 42;
+        const speed = Math.random() * 3.5 + 1.5;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          alpha: 1,
+          color
+        });
+      }
+    }
+
+    function animateFX() {
+      ctx.clearRect(0, 0, W, H);
+
+      // วาดดาวระยิบระยับ
+      stars.forEach(st => {
+        st.a += st.s;
+        ctx.fillStyle = `rgba(255, 255, 255, ${0.3 + Math.abs(Math.sin(st.a)) * 0.7})`;
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // วาดโคมยี่เป็งลอยขึ้นฟ้า
+      lanterns.forEach(lt => {
+        lt.y -= lt.vy;
+        lt.x += lt.vx + Math.sin(lt.y * 0.02) * 0.2;
+        if (lt.y < -30) { lt.y = H * 0.5; lt.x = Math.random() * W; }
+        const grad = ctx.createRadialGradient(lt.x, lt.y, 1, lt.x, lt.y, lt.size * 2.2);
+        grad.addColorStop(0, 'rgba(255, 230, 150, 0.95)');
+        grad.addColorStop(0.5, 'rgba(251, 146, 60, 0.45)');
+        grad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(lt.x, lt.y, lt.size * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // วาดระลอกคลื่นบนผิวน้ำ
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const rp = ripples[i];
+        rp.r += 1.4;
+        rp.alpha -= 0.015;
+        if (rp.alpha <= 0) { ripples.splice(i, 1); continue; }
+        ctx.strokeStyle = `rgba(255, 209, 102, ${rp.alpha})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(rp.x, rp.y, rp.r * 2.2, rp.r * 0.65, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // วาดพลุ
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.04;
+        p.alpha -= 0.018;
+        if (p.alpha <= 0) { particles.splice(i, 1); continue; }
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = p.alpha;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      requestAnimationFrame(animateFX);
+    }
+    animateFX();
+
+    /* =========================================
+       4. ระบบเสียงบรรยากาศสังเคราะห์ (ไม่ต้องใช้ไฟล์เสียง)
+    ========================================= */
+    let audioCtx = null;
+    let isPlaying = false;
+    let chimeTimer = null;
+
+    function toggleAudio() {
+      const btn = document.getElementById('soundBtn');
+      if (!isPlaying) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        // สร้างเสียงสายน้ำไหลเบาๆ (Pink/Brown Noise)
+        const bufferSize = 2 * audioCtx.sampleRate;
+        const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        let lastOut = 0.0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          output[i] = (lastOut + (0.02 * white)) / 1.02;
+          lastOut = output[i];
+          output[i] *= 0.08;
+        }
+        const waterSound = audioCtx.createBufferSource();
+        waterSound.buffer = noiseBuffer;
+        waterSound.loop = true;
+        waterSound.connect(audioCtx.destination);
+        waterSound.start();
+
+        // เสียงระนาด/ขิม Pentatonic ไทยเบาๆ
+        const notes = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
+        chimeTimer = setInterval(() => {
+          if (!audioCtx) return;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = notes[Math.floor(Math.random() * notes.length)];
+          gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 2.5);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 2.5);
+        }, 2200);
+
+        isPlaying = true;
+        btn.textContent = '🔊 ปิดเสียงบรรยากาศ';
+      } else {
+        if (audioCtx) audioCtx.close();
+        clearInterval(chimeTimer);
+        isPlaying = false;
+        btn.textContent = '🔇 เปิดเสียงบรรยากาศ';
+      }
+    }
+
+    /* =========================================
+       5. โหลดกระทงตัวอย่างและกระทงที่บันทึกไว้
+    ========================================= */
+    window.onload = () => {
+      const saved = JSON.parse(localStorage.getItem('krathong_wishes') || '[]');
+      const defaults = [
+        { name: 'แม่หญิงการะเกด', wish: 'ขอให้บ้านเมืองร่มเย็นเป็นสุข ครอบครัวอยู่เย็นเป็นสุข', style: 'lotus' },
+        { name: 'ต้นกล้า', wish: 'ขอให้โปรเจกต์ผ่านฉลุย งานราบรื่นตลอดปี', style: 'banana' },
+        { name: 'ใบบัว', wish: 'ขอให้สุขภาพแข็งแรง ปราศจากโรคภัยไข้เจ็บ', style: 'coconut' }
+      ];
+      const initialList = saved.length > 0 ? saved.slice(0, 5) : defaults;
+      initialList.forEach((item, idx) => {
+        spawnKrathong(item.name, item.wish, item.style, 0.15 + idx * 0.22);
+      });
+    };
+  </script>
+</body>
+</html>
